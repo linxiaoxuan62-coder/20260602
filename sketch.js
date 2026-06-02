@@ -3,18 +3,48 @@ let missiles = [];
 let explosions = [];
 const palette = ['#ffadad', '#ffd6a5', '#fdffb6', '#caffbf', '#9bf6ff', '#a0c4ff', '#bdb2ff', '#ffc6ff', '#fffffc'];
 let lastSpawnTime = 0;
+let score = 0;
+let gameStartTime;
+let gameDuration = 30; // 30秒倒數
+let gameState = 'PLAYING'; // 'PLAYING' 或 'GAME_OVER'
 
 function setup() {
   createCanvas(windowWidth, windowHeight);
+  resetGame();
+}
+
+function resetGame() {
+  stars = [];
+  missiles = [];
+  explosions = [];
+  score = 0;
+  gameState = 'PLAYING';
   // 初始化 20 個星星
   for (let i = 0; i < 20; i++) {
     stars.push(new Star());
   }
+  gameStartTime = millis();
   lastSpawnTime = millis();
+  loop(); 
 }
 
 function draw() {
-  // 使用帶透明度的背景達成拖影效果 (0-255，值越小拖影越長)
+  if (gameState === 'PLAYING') {
+    updateAndDrawGame();
+    drawUI();
+    
+    // 檢查時間是否結束
+    let elapsed = (millis() - gameStartTime) / 1000;
+    if (elapsed >= gameDuration) {
+      gameState = 'GAME_OVER';
+    }
+  } else {
+    drawGameOverScreen();
+  }
+}
+
+function updateAndDrawGame() {
+  // 拖影背景
   background(0, 50);
 
   // 每 3 秒產生一個新物件
@@ -45,6 +75,7 @@ function draw() {
       let d = p5.Vector.dist(missiles[i].pos, stars[j].pos);
       if (d < stars[j].size / 2) {
         // 產生爆炸效果
+        score += 10; // 擊中加10分
         explosions.push(new Explosion(stars[j].pos.x, stars[j].pos.y, stars[j].color));
         // 移除星星與飛彈
         stars.splice(j, 1);
@@ -70,17 +101,75 @@ function draw() {
 
   drawCenterArrow();
 
-  // 限制星星數量避免效能下降 (可選)
   if (stars.length > 100) {
     stars.shift();
   }
 }
 
+function drawUI() {
+  push();
+  fill(0, 150);
+  noStroke();
+  rect(10, 10, 150, 80, 10);
+  
+  fill(255);
+  textSize(20);
+  textAlign(LEFT, TOP);
+  text(`Score: ${score}`, 25, 25);
+  
+  let elapsed = (millis() - gameStartTime) / 1000;
+  let timeLeft = max(0, ceil(gameDuration - elapsed));
+  text(`Time: ${timeLeft}s`, 25, 55);
+  pop();
+}
+
+function drawGameOverScreen() {
+  background(0, 200);
+  textAlign(CENTER, CENTER);
+  fill(255);
+  textSize(60);
+  text("GAME OVER", width / 2, height / 2 - 80);
+  
+  textSize(32);
+  text(`Final Score: ${score}`, width / 2, height / 2);
+  
+  // 繪製按鈕
+  drawButton("Continue", width / 2 - 100, height / 2 + 80, 180, 50);
+  drawButton("End Game", width / 2 + 100, height / 2 + 80, 180, 50);
+}
+
+function drawButton(txt, x, y, w, h) {
+  push();
+  rectMode(CENTER);
+  fill(255, 50);
+  stroke(255);
+  rect(x, y, w, h, 10);
+  fill(255);
+  noStroke();
+  textSize(24);
+  text(txt, x, y);
+  pop();
+}
+
 function mousePressed() {
-  // 按左鍵發射飛彈
-  if (mouseButton === LEFT) {
-    let angle = atan2(mouseY - height / 2, mouseX - width / 2);
-    missiles.push(new Missile(width / 2, height / 2, angle));
+  if (gameState === 'PLAYING') {
+    if (mouseButton === LEFT) {
+      let angle = atan2(mouseY - height / 2, mouseX - width / 2);
+      missiles.push(new Missile(width / 2, height / 2, angle));
+    }
+  } else {
+    // 遊戲結束畫面點擊偵測
+    // 繼續遊戲
+    if (mouseX > width/2 - 190 && mouseX < width/2 - 10 && mouseY > height/2 + 55 && mouseY < height/2 + 105) {
+      resetGame();
+    }
+    // 結束遊戲
+    if (mouseX > width/2 + 10 && mouseX < width/2 + 190 && mouseY > height/2 + 55 && mouseY < height/2 + 105) {
+      noLoop();
+      background(0);
+      fill(255);
+      text("Thanks for playing!", width/2, height/2);
+    }
   }
 }
 

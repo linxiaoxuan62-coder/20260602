@@ -1,4 +1,6 @@
 let stars = [];
+let missiles = [];
+let explosions = [];
 const palette = ['#ffadad', '#ffd6a5', '#fdffb6', '#caffbf', '#9bf6ff', '#a0c4ff', '#bdb2ff', '#ffc6ff', '#fffffc'];
 let lastSpawnTime = 0;
 
@@ -33,10 +35,68 @@ function draw() {
     stars[i].display();
   }
 
+  // 更新與顯示飛彈
+  for (let i = missiles.length - 1; i >= 0; i--) {
+    missiles[i].update();
+    missiles[i].display();
+
+    // 飛彈與星星碰撞偵測
+    for (let j = stars.length - 1; j >= 0; j--) {
+      let d = p5.Vector.dist(missiles[i].pos, stars[j].pos);
+      if (d < stars[j].size / 2) {
+        // 產生爆炸效果
+        explosions.push(new Explosion(stars[j].pos.x, stars[j].pos.y, stars[j].color));
+        // 移除星星與飛彈
+        stars.splice(j, 1);
+        missiles.splice(i, 1);
+        break;
+      }
+    }
+
+    // 移除超出螢幕的飛彈
+    if (missiles[i] && (missiles[i].pos.x < 0 || missiles[i].pos.x > width || missiles[i].pos.y < 0 || missiles[i].pos.y > height)) {
+      missiles.splice(i, 1);
+    }
+  }
+
+  // 更新與顯示爆炸
+  for (let i = explosions.length - 1; i >= 0; i--) {
+    explosions[i].update();
+    explosions[i].display();
+    if (explosions[i].isFinished()) {
+      explosions.splice(i, 1);
+    }
+  }
+
+  drawCenterArrow();
+
   // 限制星星數量避免效能下降 (可選)
   if (stars.length > 100) {
     stars.shift();
   }
+}
+
+function mousePressed() {
+  // 按左鍵發射飛彈
+  if (mouseButton === LEFT) {
+    let angle = atan2(mouseY - height / 2, mouseX - width / 2);
+    missiles.push(new Missile(width / 2, height / 2, angle));
+  }
+}
+
+function drawCenterArrow() {
+  push();
+  translate(width / 2, height / 2);
+  let angle = atan2(mouseY - height / 2, mouseX - width / 2);
+  rotate(angle);
+  
+  // 繪製箭頭
+  noStroke();
+  fill(255, 200);
+  rectMode(CENTER);
+  rect(0, 0, 40, 10, 5); // 箭身
+  triangle(15, -15, 15, 15, 40, 0); // 箭頭
+  pop();
 }
 
 function windowResized() {
@@ -152,5 +212,66 @@ class Star {
     let pDist = (eSize - pSize) / 2.5;
     fill(0);
     ellipse(ox + cos(angle) * pDist, oy + sin(angle) * pDist, pSize, pSize);
+  }
+}
+
+class Missile {
+  constructor(x, y, angle) {
+    this.pos = createVector(x, y);
+    this.vel = p5.Vector.fromAngle(angle).mult(8);
+    this.color = color('#ccff00'); // 螢光黃
+  }
+
+  update() {
+    this.pos.add(this.vel);
+  }
+
+  display() {
+    push();
+    fill(this.color);
+    noStroke();
+    // 飛彈發光效果
+    drawingContext.shadowBlur = 15;
+    drawingContext.shadowColor = '#ccff00';
+    ellipse(this.pos.x, this.pos.y, 10, 10);
+    pop();
+  }
+}
+
+class Explosion {
+  constructor(x, y, starColor) {
+    this.pos = createVector(x, y);
+    this.particles = [];
+    this.life = 255;
+    for (let i = 0; i < 15; i++) {
+      this.particles.push({
+        p: createVector(0, 0),
+        v: p5.Vector.random2D().mult(random(2, 6)),
+        c: starColor
+      });
+    }
+  }
+
+  update() {
+    for (let p of this.particles) {
+      p.p.add(p.v);
+    }
+    this.life -= 8;
+  }
+
+  display() {
+    push();
+    translate(this.pos.x, this.pos.y);
+    noStroke();
+    for (let p of this.particles) {
+      let col = color(red(p.c), green(p.c), blue(p.c), this.life);
+      fill(col);
+      ellipse(p.p.x, p.p.y, 5, 5);
+    }
+    pop();
+  }
+
+  isFinished() {
+    return this.life <= 0;
   }
 }
